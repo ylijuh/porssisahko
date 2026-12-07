@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pörssisähkö</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#111418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sähkö">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #111418; --card: #1b2027; --text: #eef1f4; --muted: #8b95a1; --line: #2a313a;
+    --green: #2fbf71; --yellow: #f2c230; --red: #e5484d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent; }
+  main { max-width: 560px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+
+  .now { border-radius: 20px; padding: 20px 22px; color: #111; text-align: center; }
+  .now .label { font-size: 15px; font-weight: 600; opacity: .75; letter-spacing: .02em; }
+  .now .price { font-size: 64px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .now .unit { font-size: 20px; font-weight: 600; }
+  .now .sub { font-size: 14px; opacity: .75; margin-top: 4px; }
+  .lvl-green { background: var(--green); } .lvl-yellow { background: var(--yellow); } .lvl-red { background: var(--red); }
+
+  .legend { display: flex; justify-content: center; gap: 14px; margin: 12px 0 4px;
+    font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+
+  .day { margin: 18px 0 6px; font-size: 13px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .06em; display: flex; align-items: center; gap: 10px; }
+  .day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .row { display: grid; grid-template-columns: 30px 1fr 66px 14px; align-items: center; gap: 10px;
+    padding: 7px 4px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; }
+  .row .h { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+  .row .bar { height: 14px; border-radius: 4px; min-width: 3px; }
+  .row .v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .row .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .row.current { background: var(--card); border-radius: 8px; }
+  .row.current .h { color: var(--text); }
+  .bg-green { background: var(--green); } .bg-yellow { background: var(--yellow); } .bg-red { background: var(--red); }
+
+  .quarters { display: none; padding: 4px 8px 8px 44px; border-bottom: 1px solid var(--line);
+    font-size: 14px; color: var(--muted); }
+  .quarters.open { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .quarters span b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .note { margin-top: 14px; padding: 12px 14px; background: var(--card); border-radius: 12px;
+    font-size: 14px; color: var(--muted); }
+  .foot { margin-top: 18px; text-align: center; font-size: 12px; color: var(--muted); }
+  .error { color: var(--red); }
+</style>
+</head>
+<body>
+<main>
+  <section id="now" class="now" hidden></section>
+  <div class="legend">
+    <span><i class="bg-green"></i>alle 5 c</span>
+    <span><i class="bg-yellow"></i>5–15 c</span>
+    <span><i class="bg-red"></i>yli 15 c</span>
+  </div>
+  <div id="list"></div>
+  <div id="note" class="note" hidden></div>
+  <div id="foot" class="foot">Ladataan hintoja…</div>
+</main>
+
+<script>
+// Pörssisähkön spot-hinta Suomessa, ilman ALV:ia. Lähde: spot-hinta.fi
+const API = "https://api.spot-hinta.fi/TodayAndDayForward";
+const TZ = "Europe/Helsinki";
+const GREEN_MAX = 5, YELLOW_MAX = 15;   // c/kWh, värirajat
+const REFRESH_MS = 15 * 60 * 1000;
+
+let hours = [];      // [{start: Date, key, day, hour, avg, quarters: [{min, price}]}]
+let lastFetch = 0;
+const openHours = new Set();
+
+const fmtPrice = c => c.toLocaleString("fi-FI", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const level = c => c < GREEN_MAX ? "green" : c <= YELLOW_MAX ? "yellow" : "red";
+
+// Helsingin aika riippumatta laitteen aikavyöhykkeestä
+const partsFmt = new Intl.DateTimeFormat("fi-FI", { timeZone: TZ, year: "numeric", month: "numeric",
+  day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+function hki(d) {
+  const p = Object.fromEntries(partsFmt.formatToParts(d).map(x => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: +p.hour, min: +p.minute };
+}
+const dayLabelFmt = new Intl.DateTimeFormat("fi-FI", { timeZone: TZ, weekday: "short", day: "numeric", month: "numeric" });
+
+async function load() {
+  try {
+    const res = await fetch(API, { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const map = new Map();
+    for (const r of data) {
+      const d = new Date(r.DateTime);
+      const t = hki(d);
+      const key = `${t.day} ${t.hour}`;
+      if (!map.has(key)) map.set(key, { start: d, key, day: t.day, hour: t.hour, quarters: [] });
+      map.get(key).quarters.push({ min: t.min, price: r.PriceNoTax * 100 });
+    }
+    hours = [...map.values()].sort((a, b) => a.start - b.start);
+    for (const h of hours) {
+      h.quarters.sort((a, b) => a.min - b.min);
+      h.avg = h.quarters.reduce((s, q) => s + q.price, 0) / h.quarters.length;
+    }
+    lastFetch = Date.now();
+    render();
+  } catch (e) {
+    document.getElementById("foot").innerHTML =
+      `<span class="error">Hintojen haku epäonnistui (${e.message}).</span> Yritetään uudelleen pian.`;
+  }
+}
+
+function render() {
+  const now = new Date();
+  const t = hki(now);
+  const curKey = `${t.day} ${t.hour}`;
+  const cur = hours.find(h => h.key === curKey);
+  const upcoming = hours.filter(h => h.start >= (cur ? cur.start : now));
+
+  // Iso nykyhinta
+  const nowEl = document.getElementById("now");
+  if (cur) {
+    const q = [...cur.quarters].reverse().find(q => q.min <= t.min) || cur.quarters[0];
+    const hh = String(cur.hour).padStart(2, "0"), nh = String((cur.hour + 1) % 24).padStart(2, "0");
+    nowEl.className = "now lvl-" + level(cur.avg);
+    nowEl.innerHTML = `
+      <div class="label">NYT ${hh}–${nh}</div>
+      <div class="price">${fmtPrice(cur.avg)} <span class="unit">c/kWh</span></div>
+      <div class="sub">Tunnin keskihinta, ALV 0 % · tämä vartti ${fmtPrice(q.price)} c</div>`;
+    nowEl.hidden = false;
+  } else {
+    nowEl.hidden = true;
+  }
+
+  // Lista tulevista tunneista
+  const max = Math.max(...upcoming.map(h => h.avg), 1);
+  let html = "", lastDay = null;
+  for (const h of upcoming) {
+    if (h.day !== lastDay) {
+      const label = h.day === t.day ? "Tänään" : "Huomenna";
+      html += `<div class="day">${label} ${dayLabelFmt.format(h.start)}</div>`;
+      lastDay = h.day;
+    }
+    const lv = level(h.avg);
+    const w = Math.max(0, h.avg) / max * 100;
+    const open = openHours.has(h.key);
+    html += `
+      <div class="row ${h.key === curKey ? "current" : ""}" data-key="${h.key}">
+        <span class="h">${String(h.hour).padStart(2, "0")}</span>
+        <span><div class="bar bg-${lv}" style="width:${w}%"></div></span>
+        <span class="v">${fmtPrice(h.avg)}</span>
+        <span class="dot bg-${lv}"></span>
+      </div>
+      <div class="quarters ${open ? "open" : ""}">
+        ${h.quarters.map(q => `<span>:${String(q.min).padStart(2, "0")} <b>${fmtPrice(q.price)}</b></span>`).join("")}
+      </div>`;
+  }
+  document.getElementById("list").innerHTML = html;
+
+  // Huomio huomisen hinnoista
+  const note = document.getElementById("note");
+  const hasTomorrow = hours.some(h => h.day !== t.day && h.start > now);
+  note.hidden = hasTomorrow;
+  note.textContent = "Huomisen hinnat julkaistaan yleensä noin klo 14.";
+
+  const upd = new Date(lastFetch).toLocaleTimeString("fi-FI", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+  document.getElementById("foot").textContent =
+    `Spot-hinta ilman ALV:ia, c/kWh · päivitetty ${upd} · lähde spot-hinta.fi · napauta tuntia nähdäksesi vartit`;
+}
+
+document.getElementById("list").addEventListener("click", e => {
+  const row = e.target.closest(".row");
+  if (!row) return;
+  const k = row.dataset.key;
+  openHours.has(k) ? openHours.delete(k) : openHours.add(k);
+  row.nextElementSibling.classList.toggle("open");
+});
+
+// Päivitä näkymä minuutin välein, hae data 15 min välein ja kun sovellus palaa näkyviin
+setInterval(() => {
+  if (Date.now() - lastFetch > REFRESH_MS) load(); else if (hours.length) render();
+}, 60 * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    if (Date.now() - lastFetch > 5 * 60 * 1000) load(); else if (hours.length) render();
+  }
+});
+load();
+</script>
+</body>
+</html>
