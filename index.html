@@ -61,7 +61,7 @@
   .error { color: var(--red); }
 </style>
 </head>
-<body>
+<body hidden>
 <main>
   <section id="now" class="now" hidden></section>
   <div class="legend">
@@ -97,7 +97,9 @@ function hki(d) {
 }
 const dayLabelFmt = new Intl.DateTimeFormat("fi-FI", { timeZone: TZ, weekday: "short", day: "numeric", month: "numeric" });
 
+let unlocked = false;
 async function load() {
+  if (!unlocked) return;
   try {
     const res = await fetch(API, { cache: "no-store" });
     if (!res.ok) throw new Error("HTTP " + res.status);
@@ -198,7 +200,26 @@ document.addEventListener("visibilitychange", () => {
     if (Date.now() - lastFetch > 5 * 60 * 1000) load(); else if (hours.length) render();
   }
 });
-load();
+// Pääsy vain avaimella: ?k=<avain>. Koodissa on vain avaimen SHA-256-tiiviste.
+// Avain tallennetaan laitteelle, jotta kotinäytön kuvake toimii myöhemminkin.
+const KEY_HASH = "83d19079e2df8b617a12ce8532971e4290e4a987c8a529dcc76f2caeb854236b";
+async function sha256(s) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+(async () => {
+  const fromUrl = new URLSearchParams(location.search).get("k");
+  for (const k of [fromUrl, localStorage.getItem("k")]) {
+    if (k && await sha256(k) === KEY_HASH) {
+      localStorage.setItem("k", k);
+      unlocked = true;
+      document.body.hidden = false;
+      load();
+      return;
+    }
+  }
+  document.body.innerHTML = "";
+})();
 </script>
 </body>
 </html>
