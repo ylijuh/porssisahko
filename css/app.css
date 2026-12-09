@@ -1,0 +1,110 @@
+:root {
+  --bg: #111418; --card: #1b2027; --card2: #232a33; --text: #eef1f4; --muted: #8b95a1; --line: #2a313a;
+  --green: #2fbf71; --yellow: #f2c230; --red: #e5484d;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent; }
+main { max-width: 560px; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+button { font: inherit; color: inherit; }
+
+/* Yläpalkki */
+.top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.top h1 { font-size: 17px; margin: 0; font-weight: 700; letter-spacing: .01em; }
+.top .btns { display: flex; gap: 6px; }
+.icon-btn { width: 38px; height: 38px; border-radius: 10px; border: 0; background: var(--card);
+  display: grid; place-items: center; cursor: pointer; }
+.icon-btn svg { width: 20px; height: 20px; stroke: var(--text); fill: none; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }
+
+/* Nyt-kortti */
+.now { border-radius: 20px; padding: 18px 22px; color: #111; text-align: center; }
+.now .label { font-size: 15px; font-weight: 600; opacity: .75; letter-spacing: .02em; }
+.now .price { font-size: 64px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.now .unit { font-size: 20px; font-weight: 600; }
+.now .sub { font-size: 14px; opacity: .75; margin-top: 4px; }
+.now .next { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 5px 12px;
+  border-radius: 999px; background: rgba(0,0,0,.14); font-size: 14px; }
+.now .next .dot { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; }
+.lvl-green { background: var(--green); } .lvl-yellow { background: var(--yellow); } .lvl-red { background: var(--red); }
+
+/* Tunnusluvut */
+.tilasto { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.chip { background: var(--card); border-radius: 12px; padding: 8px 12px; }
+.chip span { display: block; font-size: 12px; color: var(--muted); }
+.chip b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.chip.wide { grid-column: 1 / -1; }
+.jakso-chip { box-shadow: inset 3px 0 0 var(--text); }
+
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 14px 0 4px;
+  font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.legend i.jakso-mark { border-radius: 2px; width: 3px; height: 12px; background: var(--text); vertical-align: -2px; }
+
+/* Lista */
+.day { margin: 18px 0 6px; font-size: 13px; font-weight: 700; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .06em; display: flex; align-items: center; gap: 10px; }
+.day::after { content: ""; flex: 1; height: 1px; background: var(--line); order: 1; }
+.day .day-ka { order: 2; text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+.row { display: grid; grid-template-columns: 30px 1fr 66px 14px; align-items: center; gap: 10px;
+  padding: 7px 4px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; position: relative; }
+.row.vartti { grid-template-columns: 46px 1fr 66px 14px; padding: 4px 4px; cursor: default; }
+.row .h { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+.row .bar { height: 14px; border-radius: 4px; min-width: 3px; }
+.row .bar.neg { background-image: repeating-linear-gradient(135deg, rgba(0,0,0,.35) 0 4px, transparent 4px 8px); }
+.row .v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.row .dot { width: 12px; height: 12px; border-radius: 50%; }
+.row.current { background: var(--card); border-radius: 8px; }
+.row.current .h { color: var(--text); }
+.row.jakso::before { content: ""; position: absolute; left: -8px; top: 2px; bottom: 2px; width: 3px;
+  border-radius: 2px; background: var(--text); }
+.bg-green { background: var(--green); } .bg-yellow { background: var(--yellow); } .bg-red { background: var(--red); }
+.t-green { color: var(--green) !important; } .t-yellow { color: var(--yellow) !important; } .t-red { color: var(--red) !important; }
+
+.quarters { display: none; padding: 4px 8px 8px 44px; border-bottom: 1px solid var(--line);
+  font-size: 14px; color: var(--muted); }
+.quarters.open { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.quarters span b { font-variant-numeric: tabular-nums; }
+
+.note { margin-top: 14px; padding: 12px 14px; background: var(--card); border-radius: 12px;
+  font-size: 14px; color: var(--muted); }
+.virhe { color: #ffb4b6; background: #3a1d20; }
+.foot { margin-top: 18px; text-align: center; font-size: 12px; color: var(--muted); }
+
+/* Asetukset */
+dialog { border: 0; border-radius: 18px; padding: 0; background: var(--card); color: var(--text);
+  width: min(440px, calc(100vw - 24px)); }
+dialog::backdrop { background: rgba(0,0,0,.55); }
+dialog form { padding: 18px 20px 20px; }
+dialog h2 { margin: 0 0 12px; font-size: 19px; }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--line); }
+.field label { flex: 1; }
+.field small { display: block; color: var(--muted); font-size: 12px; }
+.field input[type=text], .field input[type=number], .field select { width: 96px; padding: 7px 8px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; text-align: right; }
+.field input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--green); }
+.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.actions button { padding: 9px 16px; border-radius: 10px; border: 0; background: var(--card2); cursor: pointer; }
+.actions .primary { background: var(--green); color: #111; font-weight: 700; }
+.actions .link { background: none; color: var(--muted); margin-right: auto; padding-left: 0; }
+
+/* Näyttötila (iPad hintanäyttönä) */
+body.kiosk main { max-width: 1100px; }
+body.kiosk .top h1, body.kiosk #btn-asetukset { display: none; }
+body.kiosk .top { position: fixed; right: 12px; top: calc(env(safe-area-inset-top) + 8px); opacity: .35; z-index: 2; }
+body.kiosk .now { padding: 28px; }
+body.kiosk .now .price { font-size: clamp(72px, 14vw, 150px); }
+body.kiosk .now .label { font-size: 22px; }
+body.kiosk .now .sub, body.kiosk .now .next { font-size: 18px; }
+body.kiosk .chip b { font-size: 19px; }
+body.kiosk .row { padding: 9px 4px; font-size: 19px; }
+body.kiosk .foot, body.kiosk .note:not(.virhe) { display: none; }
+@media (min-width: 900px) and (orientation: landscape) {
+  body.kiosk main { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; align-items: start; }
+  body.kiosk .vasen { position: sticky; top: 16px; }
+  body.kiosk #list { max-height: calc(100vh - 32px); overflow: auto; }
+}
