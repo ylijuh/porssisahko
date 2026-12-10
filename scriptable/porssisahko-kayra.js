@@ -85,9 +85,13 @@ function piirra() {
   ctx.respectScreenScale = true;
 
   const c = s => new Color(s);
-  const vari = p => (lukitus ? Color.white() : c(VARIT[taso(p)]));
+  // Lukitusnäyttö on yksivärinen: hintataso näkyy kirkkautena
+  // (halpa himmein, keskihintainen puolikirkas, kallis täysin valkoinen).
+  const KIRKKAUS = { green: 0.35, yellow: 0.65, red: 1 };
+  const vari = p => (lukitus ? new Color("#ffffff", KIRKKAUS[taso(p)]) : c(VARIT[taso(p)]));
 
   // Yläotsikko: nykyhinta.
+  // Lukitusnäytöllä ei otsikkoa: nykyhinta näkyy viereisessä Sähkö-widgetissä.
   let yla = 0;
   if (!lukitus) {
     const pad0 = 12;
@@ -110,21 +114,28 @@ function piirra() {
   if (!tunnit.length) return ctx.getImage();
 
   // Kaavioalue.
-  const vasen = lukitus ? 2 : 12, oikea = lukitus ? 2 : 30;
+  const vasen = lukitus ? 2 : 12, oikea = lukitus ? 14 : 30;
   const alaTekstit = lukitus ? 12 : 16;
   const x0 = vasen, x1 = W - oikea;
   const y0 = yla + (lukitus ? 2 : 6), y1 = H - alaTekstit - (lukitus ? 2 : 8);
-  const maxP = Math.max(...tunnit.map(t => t.hinta), lukitus ? 0.01 : VIHREA_ALLE * 1.2);
+  // Lukitusnäytöllä asteikko ulottuu aina 15 c:n yli, jotta molemmat rajaviivat näkyvät.
+  const maxP = Math.max(...tunnit.map(t => t.hinta), lukitus ? PUNAINEN_YLI * 1.15 : VIHREA_ALLE * 1.2);
   const minP = Math.min(0, ...tunnit.map(t => t.hinta));
   const yOf = p => y1 - (p - minP) / (maxP - minP) * (y1 - y0);
   const nolla = yOf(0);
 
   // Ohjeviivat värirajoille (vain jos kaavion alueella).
-  if (!lukitus) {
-    ctx.setFont(Font.systemFont(9));
-    for (const raja of [VIHREA_ALLE, PUNAINEN_YLI]) {
-      if (raja > maxP || raja < minP) continue;
-      const y = yOf(raja);
+  // Lukitusnäytöllä rajat katkoviivoina.
+  ctx.setFont(Font.systemFont(9));
+  for (const raja of [VIHREA_ALLE, PUNAINEN_YLI]) {
+    if (raja > maxP || raja < minP) continue;
+    const y = yOf(raja);
+    if (lukitus) {
+      ctx.setFillColor(new Color("#ffffff", 0.8));
+      for (let x = x0; x < x1; x += 5) ctx.fillRect(new Rect(x, y - 0.5, 3, 1));
+      ctx.setTextColor(Color.white());
+      ctx.drawText(String(raja), new Point(x1 + 2, y - 6));
+    } else {
       ctx.setFillColor(c(VIIVA));
       ctx.fillRect(new Rect(x0, y - 0.5, x1 - x0, 1));
       ctx.setTextColor(c(HIMMEA));
