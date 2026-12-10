@@ -1,4 +1,4 @@
-import { TZ, ALV, parseSpotHinta, tunneiksi, jaksoiksi, nykyinen, tilasto, halvinJakso,
+import { TZ, ALV, parseSpotHinta, tunneiksi, jaksoiksi, nykyinen,
   taso, hki, kello } from "./hinnat.js";
 import { lueAsetukset, tallennaAsetukset } from "./asetukset.js";
 
@@ -59,7 +59,6 @@ function piirra() {
   const cur = a.tarkkuus === "vartti" ? curV : curT;
   const tulevat = rivit.filter(r => r.end > now);
   const seuraava = tulevat.find(r => r.start >= now) || null;
-  const jakso = halvinJakso(vartit, a.jaksoTunnit, now);
   const alvTeksti = a.alv ? `sis. ALV ${fmt0(ALV * 100)} %` : "ALV 0 %";
 
   // Nyt-kortti
@@ -80,35 +79,20 @@ function piirra() {
     nowEl.hidden = true;
   }
 
-  // Tunnusluvut
-  const tanaanRivit = tunnit.filter(t => t.day === tanaan);
-  const s = tilasto(tanaanRivit);
-  const sv = tilasto(vartit.filter(v => v.day === tanaan));
-  $("tilasto").innerHTML = s ? `
-    <div class="chip"><span>Päivän keskihinta</span><b>${fmt(s.ka)} c</b></div>
-    <div class="chip"><span>Halvin tunti</span><b>${pad(s.min.hour)}–${pad((s.min.hour + 1) % 24)} · ${fmt(s.min.hinta)} c</b></div>
-    <div class="chip"><span>Kallein tunti</span><b>${pad(s.max.hour)}–${pad((s.max.hour + 1) % 24)} · ${fmt(s.max.hinta)} c</b></div>
-    <div class="chip"><span>Vaihteluväli (vartit)</span><b>${fmt(sv.min.hinta)} … ${fmt(sv.max.hinta)} c</b></div>
-    ${jakso ? `<div class="chip wide jakso-chip"><span>Halvin tuleva ${a.jaksoTunnit} h jakso</span>
-      <b>${jakso.start <= now ? "nyt" : paivanNimi(jakso.start, tanaan) + kello(jakso.start)}–${kello(jakso.end)} · keskihinta ${fmt(jakso.ka)} c</b></div>` : ""}
-  ` : "";
-
   // Lista
   const max = Math.max(...tulevat.map(r => Math.abs(r.hinta)), 1);
   let html = "", edellinen = null;
   for (const r of tulevat) {
     if (r.day !== edellinen) {
-      const ka = tilasto(tunnit.filter(t => t.day === r.day))?.ka;
-      html += `<div class="day"><span>${r.day === tanaan ? "Tänään" : "Huomenna"} ${paivaFmt.format(r.start)}</span>${ka != null ? `<span class="day-ka">ka ${fmt(ka)} c</span>` : ""}</div>`;
+      html += `<div class="day"><span>${r.day === tanaan ? "Tänään" : "Huomenna"} ${paivaFmt.format(r.start)}</span></div>`;
       edellinen = r.day;
     }
     const lv = taso(r.hinta, a);
     const w = Math.abs(r.hinta) / max * 100;
-    const onJakso = jakso && r.start < jakso.end && r.end > jakso.start;
     const nimi = a.tarkkuus === "vartti" ? kello(r.start) : pad(r.hour);
     const avoin = auki.has(r.key);
     html += `
-      <div class="row ${r === cur ? "current" : ""} ${onJakso ? "jakso" : ""} ${a.tarkkuus}" data-key="${r.key}">
+      <div class="row ${r === cur ? "current" : ""} ${a.tarkkuus}" data-key="${r.key}">
         <span class="h">${nimi}</span>
         <span class="bar-wrap"><div class="bar bg-${lv} ${r.hinta < 0 ? "neg" : ""}" style="width:${w}%"></div></span>
         <span class="v">${fmt(r.hinta)}</span>
@@ -127,7 +111,7 @@ function piirra() {
     <span><i class="bg-green"></i>alle ${fmt0(a.vihreaAlle)} c</span>
     <span><i class="bg-yellow"></i>${fmt0(a.vihreaAlle)}–${fmt0(a.punainenYli)} c</span>
     <span><i class="bg-red"></i>yli ${fmt0(a.punainenYli)} c</span>
-    ${jakso ? `<span><i class="jakso-mark"></i>halvin ${a.jaksoTunnit} h</span>` : ""}`;
+`;
   const huomenna = slots.some(x => hki(x.start).day > tanaan);
   $("note").hidden = huomenna;
   $("note").textContent = "Huomisen hinnat julkaistaan yleensä noin klo 14.";
@@ -139,7 +123,6 @@ function piirra() {
 }
 
 const fmt0 = n => n.toLocaleString("fi-FI", { maximumFractionDigits: 2 });
-const paivanNimi = (d, tanaan) => (hki(d).day === tanaan ? "" : "huom. ");
 
 // ---------- Vuorovaikutus ----------
 
@@ -161,7 +144,6 @@ $("btn-asetukset").addEventListener("click", () => {
   f.vihreaAlle.value = pilkku(asetukset.vihreaAlle);
   f.punainenYli.value = pilkku(asetukset.punainenYli);
   f.tarkkuus.value = asetukset.tarkkuus;
-  f.jaksoTunnit.value = asetukset.jaksoTunnit;
   dlg.showModal();
 });
 dlg.querySelector("form").addEventListener("submit", e => {
@@ -169,7 +151,7 @@ dlg.querySelector("form").addEventListener("submit", e => {
   const f = e.target;
   asetukset = tallennaAsetukset({
     alv: f.alv.checked, marginaali: f.marginaali.value, vihreaAlle: f.vihreaAlle.value,
-    punainenYli: f.punainenYli.value, tarkkuus: f.tarkkuus.value, jaksoTunnit: f.jaksoTunnit.value,
+    punainenYli: f.punainenYli.value, tarkkuus: f.tarkkuus.value,
   });
   auki.clear();
   piirra();
