@@ -33,21 +33,24 @@
 <body>
 <main>
   <h1>Hinta lukitusnäytölle</h1>
-  <p class="lead">Pörssisähkön nykyhinta iPhonen lukitusnäytölle ja kotinäytölle Scriptable-sovelluksen avulla.</p>
+  <p class="lead">Pörssisähkön hinnat iPhonen lukitusnäytölle ja kotinäytölle Scriptable-sovelluksen avulla.</p>
   <ol>
     <li>Asenna ilmainen <b>Scriptable</b> App Storesta.
       <a class="btn secondary" href="https://apps.apple.com/app/scriptable/id1405459188">Avaa App Store</a></li>
-    <li>Kopioi skripti.
-      <button id="kopioi" class="btn primary" disabled>Ladataan…</button>
+    <li>Kopioi skripti. Valitse kumpi widget, tai asenna molemmat (toista vaiheet 2–3).
+      <button class="btn primary kopioi" data-src="scriptable/porssisahko.js" data-nimi="Sähkö" disabled>Ladataan…</button>
+      <small>Nykyhinta ja seuraavat tunnit numeroina. Toimii myös lukitusnäytöllä.</small>
+      <button class="btn primary kopioi" data-src="scriptable/porssisahko-kayra.js" data-nimi="Sähkökäyrä" disabled>Ladataan…</button>
+      <small>Kaikki tiedossa olevat tunnit värillisinä pylväinä. Paras kotinäytöllä (keskikokoinen tai iso).</small>
       <div id="tila" class="ok"></div></li>
     <li>Avaa Scriptable, napauta <b>+</b> oikeasta yläkulmasta ja liitä skripti (napauta tyhjää aluetta pitkään → Liitä).
-      Nimeä skripti ylhäältä, esim. <b>Sähkö</b>, ja napauta <b>Valmis</b>.
+      Nimeä skripti ylhäältä, esim. <b>Sähkö</b> tai <b>Sähkökäyrä</b>, ja napauta <b>Valmis</b>.
       <small>Napauttamalla skriptiä näet esikatselun.</small></li>
     <li><b>Lukitusnäyttö:</b> paina lukitusnäyttöä pitkään → <b>Muokkaa</b> → <b>Lukitusnäyttö</b> →
       napauta kellon alla olevaa widgetaluetta → valitse <b>Scriptable</b> ja koko (suorakaide, pyöreä tai rivi kellon yllä).
       Napauta lisättyä widgettiä ja valitse <b>Script</b>: <b>Sähkö</b>.</li>
     <li><b>Kotinäyttö</b> (värillinen versio): paina taustaa pitkään → <b>Muokkaa</b> → <b>Lisää widget</b> → Scriptable.
-      Paina widgettiä pitkään → <b>Muokkaa widgettiä</b> → Script: <b>Sähkö</b>.</li>
+      Paina widgettiä pitkään → <b>Muokkaa widgettiä</b> → Script: <b>Sähkö</b> tai <b>Sähkökäyrä</b>.</li>
   </ol>
   <details>
     <summary>Lisäasetukset</summary>
@@ -57,31 +60,36 @@
     <p>iOS päivittää widgetit omaan tahtiinsa, yleensä 15–30 minuutin välein. Skripti pyytää päivitystä jokaisen tunnin alussa.</p>
   </details>
   <details>
-    <summary>Näytä skripti</summary>
+    <summary>Näytä skriptit</summary>
+    <p><b>Sähkö</b></p>
     <pre id="koodi"></pre>
+    <p><b>Sähkökäyrä</b></p>
+    <pre id="koodi2"></pre>
   </details>
 </main>
 <script>
-const nappi = document.getElementById("kopioi");
 const tila = document.getElementById("tila");
-let koodi = "";
-fetch("scriptable/porssisahko.js", { cache: "no-store" })
-  .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
-  .then(t => {
-    koodi = t;
-    document.getElementById("koodi").textContent = t;
-    nappi.disabled = false;
-    nappi.textContent = "Kopioi skripti";
-  })
-  .catch(() => { nappi.textContent = "Lataus epäonnistui – päivitä sivu"; });
-nappi.addEventListener("click", async () => {
-  try {
-    await navigator.clipboard.writeText(koodi);
-    tila.textContent = "✓ Kopioitu – siirry Scriptableen";
-  } catch {
-    tila.textContent = "Kopiointi ei onnistunut. Avaa ”Näytä skripti” ja kopioi teksti sieltä.";
-  }
-});
+const koodit = {};
+for (const nappi of document.querySelectorAll(".kopioi")) {
+  const src = nappi.dataset.src, teksti = `Kopioi skripti: ${nappi.dataset.nimi}`;
+  fetch(src, { cache: "no-store" })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(t => {
+      koodit[src] = t;
+      document.getElementById(src.includes("kayra") ? "koodi2" : "koodi").textContent = t;
+      nappi.disabled = false;
+      nappi.textContent = teksti;
+    })
+    .catch(() => { nappi.textContent = "Lataus epäonnistui – päivitä sivu"; });
+  nappi.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(koodit[src]);
+      tila.textContent = `✓ ${nappi.dataset.nimi} kopioitu – siirry Scriptableen`;
+    } catch {
+      tila.textContent = "Kopiointi ei onnistunut. Avaa ”Näytä skriptit” ja kopioi teksti sieltä.";
+    }
+  });
+}
 </script>
 </body>
 </html>
